@@ -339,9 +339,11 @@
       ['Status', STATUS_LABELS[it.status] || it.status], ['Date', it.dag],
       ['Time', rangeOf(it)],
       ['Duration', transport && it.sluttid ? duration(it) : ''],
-      transport ? ['Terminal', it.summary] : ['Place', it.adress], ['Price', it.pris], ['Notes', it.anteckn]
+      transport ? ['Terminal', it.summary] : ['Place', it.adress], ['Price', it.pris],
+      ['Description', it.description], ['Review', it.review], ['Notes', it.anteckn]
     ]) + sourceRow(it);
-    detail.innerHTML = `<h3><span class="swatch" style="background:${colorOf(it)}"></span>${esc(title)}</h3>` +
+    // Betyget visas efter namnet, som i förslagen (flyg har inget betyg)
+    detail.innerHTML = `<h3><span class="swatch" style="background:${colorOf(it)}"></span>${esc(title)}${ratingHtml(it)}</h3>` +
       `${isFlight(it) ? legOf(it) : ''}<dl>${rows}</dl>`;
     renderTimeline();
     updateVisibility();
