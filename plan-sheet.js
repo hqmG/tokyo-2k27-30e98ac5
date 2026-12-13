@@ -125,5 +125,19 @@
     loadScript(gvizUrl(AREAS_NAME, '__onAreasData'), () => console.warn('Fliken Areas kunde inte laddas'));
   }
 
-  loadScript(gvizUrl(SHEET_NAME, CALLBACK), () => { clearTimeout(timer); fail('skriptet kunde inte laddas'); });
+  // Planen hämtas med upp till tre försök. Google svarar ibland tillfälligt med fel (till exempel strax efter att bladet ändrats),
+  // så ett misslyckat försök görs om efter en kort paus. Tidsstämpeln i adressen gör att webbläsaren inte återanvänder ett cachat felsvar.
+  const MAX_ATTEMPTS = 3;
+  function loadPlan(attempt = 1) {
+    loadScript(`${gvizUrl(SHEET_NAME, CALLBACK)}&t=${Date.now()}`, () => {
+      if (loaded) return;
+      if (attempt < MAX_ATTEMPTS) {
+        setTimeout(() => loadPlan(attempt + 1), 1500 * attempt);
+      } else {
+        clearTimeout(timer);
+        fail(`skriptet kunde inte laddas efter ${MAX_ATTEMPTS} försök`);
+      }
+    });
+  }
+  loadPlan();
 })();

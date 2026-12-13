@@ -21,6 +21,8 @@
   const hasCoords = p => p?.lat != null && p?.lng != null;
   const touches = (it, kod) => it.fran?.kod === kod || it.till?.kod === kod;
   const isFlight = it => Boolean(it.fran && it.till);
+  // Vistelser (t.ex. hotell) med slutdatum och sluttid visas som två noder i tidslinjen: incheckning och utcheckning
+  const isStay = it => !isFlight(it) && Boolean(it.slutdag && timeOf(it.sluttid));
   const groupOf = it => TYPES[it.typ] ? it.typ : 'other';   // okända typer visas som Other
   const colorOf = it => TYPES[groupOf(it)].color;
   // En händelse hör till en stad via sitt stadsfält, ett flyg via någon av sina flygplatser
@@ -66,6 +68,7 @@
   const proposals = allItems.filter(it => !DECIDED.includes(it.status));
   const sortedItems = [...items].sort((a, b) => absMs(a) - absMs(b));
   const flights = sortedItems.filter(isFlight);
+  const stays = sortedItems.filter(isStay);
   const airports = {};
   items.forEach(it => {
     if (it.fran) airports[it.fran.kod] = it.fran;
@@ -361,10 +364,13 @@
   function renderTimeline() {
     if (!sortedItems.length) { canvas.innerHTML = ''; return; }
 
-    // Noder: vanliga händelser har en nod, transport har två (avgång och ankomst)
+    // Noder: vanliga händelser har en nod, transport har två (avgång och ankomst) och vistelser två (incheckning och utcheckning)
     const nodes = sortedItems.flatMap(it => isFlight(it)
       ? [{ it, ms: absMs(it), code: it.fran.kod, time: it.starttid || '' },
          { it, ms: arrivalMs(it), code: it.till.kod, time: timeOf(it.sluttid) }]
+      : isStay(it)
+      ? [{ it, ms: absMs(it), code: 'Check-in', time: it.starttid || '' },
+         { it, ms: arrivalMs(it), code: 'Check-out', time: timeOf(it.sluttid) }]
       : [{ it, ms: absMs(it), code: shortName(it), time: it.starttid || '' }]
     ).sort((a, b) => a.ms - b.ms);
 
@@ -395,8 +401,8 @@
       }
     }
 
-    // Kopplingar mellan avgång och ankomst, i flygets färg
-    const links = flights.map(it => {
+    // Kopplingar mellan avgång och ankomst (flyg) och mellan in- och utcheckning (vistelser), i händelsens färg
+    const links = [...flights, ...stays].map(it => {
       const x1 = xOf(absMs(it)), x2 = xOf(arrivalMs(it));
       return `<div class="leg-bar" style="left:${Math.min(x1, x2)}px; width:${Math.abs(x2 - x1)}px; border-top-color:${colorOf(it)}"></div>` +
              `<span class="leg-label" style="left:${(x1 + x2) / 2}px">${esc(shortName(it))}</span>`;
