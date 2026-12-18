@@ -146,6 +146,7 @@
   }
 
   if (Object.keys(WARDS).length) map.attributionControl.addAttribution('Ward boundaries: <a href="https://www.gsi.go.jp/kankyochiri/gm_jpn.html">Global Map Japan (GSI)</a>');
+  if (window.OUTSIDE_TOKYO_SOURCE) map.attributionControl.addAttribution(window.OUTSIDE_TOKYO_SOURCE);
   (window.CONFIG.regions || []).forEach(region => Object.entries(region.wards || {}).forEach(([code, areas]) => {
     const w = WARDS[code];
     if (!w) return;
