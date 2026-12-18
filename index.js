@@ -9,7 +9,7 @@
   const DECIDED = ['booked', 'approved'];   // Beslutade händelser visas på kartan och tidslinjen, övriga under Proposals
   const DAY_UTC_OFFSET = 9;                 // Japan (JST). Byt till 2 för svensk sommartid.
   const MIN_GAP = 84, LEVEL_H = 34, BASE = 42, EDGE = 70;   // tidslinjens avstånd (px)
-  const CITY_CENTERS = { Tokyo: [35.6812, 139.7671], Osaka: [34.6937, 135.5023], Kyoto: [35.0116, 135.7681], Saigon: [10.7769, 106.7009] };
+  const CITY_CENTERS = { Tokyo: [35.6812, 139.7671], Hakone: [35.2400, 139.0550], Osaka: [34.6937, 135.5023], Kyoto: [35.0116, 135.7681], Saigon: [10.7769, 106.7009] };
   const CITIES = Object.keys(CITY_CENTERS);
   const CITY_AIRPORTS = { Tokyo: ['NRT', 'HND'], Osaka: ['KIX', 'ITM'], Saigon: ['SGN'] };   // Flyg hör till en stad om någon av flygplatserna ligger där
   const FIREWORK_COLORS = ['#f43f5e', '#fbbf24', '#34d399', '#60a5fa', '#a78bfa', '#fb923c', '#f0abfc'];
