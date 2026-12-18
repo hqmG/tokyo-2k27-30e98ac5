@@ -29,14 +29,8 @@ window.CONFIG = {
       "13108": "Kiyosumi-Shirakawa, Odaiba (Aomi)" } },
     { name: "South Tokyo", city: "Tokyo", color: "#3b82f6", wards: {
       "13109": "Gotanda, Oimachi, Meguro Station" } },
-    // Möjliga områden för vandring och onsen mellan Tokyo och Osaka (gränser i areas-outside-tokyo.js)
+    // Vandring och onsen mellan Tokyo och Osaka (gränser i areas-outside-tokyo.js)
     { name: "Hakone", city: "Hakone", color: "#ef4444", wards: {
-      "14382": "Hakone-Yumoto, Kowakudani, Lake Ashi, old Tokaido road" } },
-    { name: "Kiso Valley", city: "Kiso", color: "#c026d3", wards: {
-      "21206": "Magome (Nakasendo trail start)",
-      "20423": "Tsumago, Nagiso Station (Nakasendo trail end)" } },
-    { name: "Arima & Rokko", city: "Kobe", color: "#a16207", wards: {
-      "28109": "Arima Onsen, Mount Rokko (north side)",
-      "28102": "Mount Rokko (south side)" } }
+      "14382": "Hakone-Yumoto, Kowakudani, Lake Ashi, old Tokaido road" } }
   ]
 };
