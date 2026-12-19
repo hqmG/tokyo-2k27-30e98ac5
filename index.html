@@ -69,7 +69,6 @@
   /* Min position: blinkande röd prick */
   .me-dot { display: block; width: 14px; height: 14px; border-radius: 50%; background: #ef4444; border: 2px solid #fff; animation: me-pulse 1.4s ease-out infinite; }
   @keyframes me-pulse { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,.7); opacity: 1; } 50% { opacity: .45; } 100% { box-shadow: 0 0 0 14px rgba(239,68,68,0); opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .me-dot { animation: none; } }
   .zoombar .cities { margin-left: auto; display: flex; gap: 6px; }
 
   .pgroup { margin-bottom: 14px; }
@@ -102,18 +101,17 @@
   .dleg-line span { position: absolute; left: 50%; top: -9px; transform: translateX(-50%); padding: 0 6px; font-size: 11px; color: var(--muted); background: var(--panel); }
   .plane { font-size: 22px; fill: var(--accent); text-anchor: middle; }
   @keyframes march { to { stroke-dashoffset: -12; } }
-  @media (prefers-reduced-motion: reduce) { .route-line { animation: none; } }
   .fx { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 50; }
   .fx i { position: absolute; border-radius: 50%; opacity: 0; animation: burst 1.5s cubic-bezier(.1,.7,.3,1) forwards; }
   @keyframes burst { 0% { transform: translate(0,0) scale(.3); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(.1); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .fx { display: none; } }
   .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   .tabs button { font: inherit; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--btn-border); background: var(--btn); color: var(--fg); cursor: pointer; }
   .tabs button.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
   .tabs button.active[data-type="all"], .tabs button.active[data-city="all"] { background: var(--accent); color: #fff; box-shadow: none; }
   #detail, #area-info { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
   #detail { margin: 0 0 8px; }
-  #detail h3, #area-info h3 { margin: 0 0 6px; font-size: 17px; }
+  #detail h3, #area-info h3 { margin: 0; font-size: 17px; }
+  #detail h3 { margin-bottom: 6px; }
   #detail dl, .pdetail, #area-info dl { display: grid; grid-template-columns: 120px 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: 14px; }
   #detail dt, .pdetail dt, #area-info dt { color: var(--muted); }
   #detail dd, .pdetail dd, #area-info dd { margin: 0; }
@@ -123,10 +121,8 @@
   .plan-loader span:nth-child(2) { animation-delay: .2s; }
   .plan-loader span:nth-child(3) { animation-delay: .4s; }
   @keyframes plan-dot { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .plan-loader span { animation: none; } }
   .plan-error { color: #b91c1c; padding: 12px; margin: 0 0 12px; border: 1px solid #b91c1c; border-radius: 8px; }
   #area-info { margin: 8px 0 0; cursor: pointer; }
-  #area-info h3 { margin: 0; }
   #area-info .asub { color: var(--muted); font-size: 13px; margin-top: 2px; }
   #area-info .anote { color: var(--muted); font-size: 12px; font-style: italic; margin-top: 6px; }
   #area-info .asrc { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
@@ -135,6 +131,14 @@
   #area-info dt { white-space: nowrap; }
   @media (max-width: 700px) { #area-info dl { grid-template-columns: 1fr; gap: 2px; } #area-info dd { margin-bottom: 8px; } }
   .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+  /* Busshållplats på kartan (vandringslederna i trails.js) */
+  .bus-stop { background: #111827; color: #fff; border: 2px solid #fff; border-radius: 4px; font: 700 9px/12px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+
+  /* Inga animationer för den som har valt minskad rörelse */
+  @media (prefers-reduced-motion: reduce) {
+    .me-dot, .route-line, .plan-loader span { animation: none; }
+    .fx { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -147,18 +151,18 @@
   </div>
 <script>
   // Tema: sätts direkt så att reglaget och sidan alltid stämmer, även innan index.js har laddats
-  (function () {
-    var KEY = 'tokyo2027-theme-v2';
-    var input = document.getElementById('theme');
-    function apply(dark) {
+  (() => {
+    const KEY = 'tokyo2027-theme-v2';
+    const input = document.getElementById('theme');
+    const apply = dark => {
       document.body.classList.toggle('dark', dark);
       input.checked = dark;
-      try { localStorage.setItem(KEY, dark ? '1' : '0'); } catch (e) { /* lagring kan vara avstängd */ }
-    }
-    var stored = null;
-    try { stored = localStorage.getItem(KEY); } catch (e) { /* lagring kan vara avstängd */ }
-    apply(stored === null ? true : stored === '1');   // Mörkt läge som standard
-    input.addEventListener('change', function (e) { apply(e.target.checked); });
+      try { localStorage.setItem(KEY, dark ? '1' : '0'); } catch { /* lagring kan vara avstängd */ }
+    };
+    let stored = null;
+    try { stored = localStorage.getItem(KEY); } catch { /* lagring kan vara avstängd */ }
+    apply(stored !== '0');   // Mörkt läge som standard
+    input.addEventListener('change', e => apply(e.target.checked));
   })();
 </script>
 
@@ -199,6 +203,7 @@
 <script src="config.js"></script>
 <script src="wards.js"></script>
 <script src="areas-outside-tokyo.js"></script>
+<script src="trails.js"></script>
 <script src="plan-sheet.js"></script>
 </body>
 </html>

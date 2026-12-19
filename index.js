@@ -21,6 +21,7 @@
   const hasCoords = p => p?.lat != null && p?.lng != null;
   const touches = (it, kod) => it.fran?.kod === kod || it.till?.kod === kod;
   const isFlight = it => Boolean(it.fran && it.till);
+  const timeOf = s => ((s || '').match(/\d{2}:\d{2}/) || [''])[0];
   // Vistelser (t.ex. hotell) med slutdatum och sluttid visas som två noder i tidslinjen: incheckning och utcheckning
   const isStay = it => !isFlight(it) && Boolean(it.slutdag && timeOf(it.sluttid));
   const groupOf = it => TYPES[it.typ] ? it.typ : 'other';   // okända typer visas som Other
@@ -30,7 +31,6 @@
 
   // Tid i UTC-millisekunder, så att avstånden på tidslinjen blir proportionerliga
   const absMs = it => Date.parse(`${it.dag}T${it.starttid || '00:00'}:00Z`) - (Number(it.utc) || 0) * HOUR_MS;
-  const timeOf = s => ((s || '').match(/\d{2}:\d{2}/) || [''])[0];
   const arrivalMs = it => Date.parse(`${it.slutdag || it.dag}T${timeOf(it.sluttid)}:00Z`) - (Number(it.slututc) || 0) * HOUR_MS;
   const shortName = it => (it.namn || '').split(' ')[0];
   // Restid för flyg, t.ex. "1h 25m". Tiderna är lokala, så tidszonsskillnaden räknas in.
@@ -60,6 +60,13 @@
     const links = linksHtml([it.googleUrl, it.bookingUrl, ...it.sources]);
     return links ? `<dt>Source</dt><dd>${links}</dd>` : '';
   };
+  // Tooltip med fet rubrik och valfri text på en ny rad
+  const tipHtml = (title, text) => `<b>${esc(title)}</b>${text ? `<br>${esc(text)}` : ''}`;
+  // Klick på ett element som matchar selector inom el (en lyssnare för alla knappar och kort i listan)
+  const onClickIn = (el, selector, fn) => el.addEventListener('click', e => {
+    const target = e.target.closest(selector);
+    if (target) fn(target);
+  });
   const rowsOf = pairs => pairs.filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(capitalize(v))}</dd>`).join('');
 
   // ---------- Data ----------
@@ -163,6 +170,52 @@
   areaInfo.addEventListener('click', e => { if (!e.target.closest('a')) clearWard(); });
   document.addEventListener('areas-loaded', renderArea);   // fliken Areas laddas separat och kan komma efter ett klick
 
+  // ---------- Vandringsleder ----------
+  // Lederna i trails.js ritas i typen Others färg. Heldragen linje = vandring, streckad = gångväg mellan hotell och buss.
+  // En led som hör till ett förslag (planId) är tunn tills förslaget väljs och representerar förslaget på kartan (ingen egen markör).
+  const TRAILS = window.TRAILS || [];
+  const TRAIL_STYLE = { walk: { weight: 5, opacity: 0.95 }, access: { weight: 3, opacity: 0.9, dashArray: '6 6' } };
+  const TRAIL_THIN = 2.5;
+  const trailLines = {};   // planId → [{ line, casing, hit, style }]
+  function setTrailWidth(entry, selected) {
+    const w = selected ? entry.style.weight : TRAIL_THIN;
+    entry.line.setStyle({ weight: w });
+    entry.casing.setStyle({ weight: w + (selected ? 4 : 3) });
+    if (selected) [entry.casing, entry.line, entry.hit].forEach(l => l.bringToFront());
+  }
+  if (TRAILS.length && window.TRAILS_SOURCE) map.attributionControl.addAttribution(window.TRAILS_SOURCE);
+  TRAILS.forEach(trail => {
+    const color = TYPES.other.color;
+    const it = allItems.find(x => x.id === trail.planId);
+    trail.sections.forEach(sec => {
+      const style = TRAIL_STYLE[sec.kind] || TRAIL_STYLE.walk;
+      // Vit kantlinje under leden så att den syns mot kartan och områdets färg
+      const casing = L.polyline(sec.pts, { color: '#fff', weight: style.weight + 4, opacity: 0.9, interactive: false }).addTo(map);
+      const line = L.polyline(sec.pts, { color, ...style }).addTo(map);
+      if (sec.kind === 'access') { line.bindTooltip(esc(sec.label), { sticky: true }); return; }
+      // Osynlig bred träffyta ovanpå: hela leden går att hovra och klicka på, även när den är tunn.
+      // Tooltippen är samma som förslagets namn, och klick väljer förslaget.
+      const hit = L.polyline(sec.pts, { weight: 18, opacity: 0 }).addTo(map)
+        .bindTooltip(esc(it ? it.namn : trail.name), { direction: 'top', sticky: true });
+      if (!it) return;
+      hit.on('click', () => toggleProposal(it));
+      const entry = { line, casing, hit, style };
+      (trailLines[it.id] ||= []).push(entry);
+      setTrailWidth(entry, false);
+    });
+    // Busshållplatser som BUS-rutor, övriga platser som små vita punkter
+    const busIcon = L.divIcon({ className: 'bus-stop', html: 'BUS', iconSize: [30, 16], iconAnchor: [15, 8] });
+    (trail.points || []).forEach(p => {
+      if (p.bus) {
+        L.marker([p.lat, p.lng], { icon: busIcon, zIndexOffset: 500 })
+          .bindTooltip(tipHtml(p.name, p.bus), { direction: 'top', offset: [0, -8] }).addTo(map);
+      } else {
+        L.circleMarker([p.lat, p.lng], { radius: 4, color, weight: 2, fillColor: '#fff', fillOpacity: 1 })
+          .bindTooltip(tipHtml(p.name, p.note)).addTo(map);
+      }
+    });
+  });
+
   // Flyglinjer: osynliga tills de väljs. Den breda träffytan ligger ovanpå så att linjen är lätt att klicka på.
   const flightLines = {};
   flights.forEach(it => {
@@ -200,7 +253,7 @@
 
   // Förslag visas på kartan när de passar filtret: transparenta i kategorins färg, fyllda när de är valda
   const proposalMarkers = {};
-  const mappedProposals = proposals.filter(it => hasCoords(it.plats));
+  const mappedProposals = proposals.filter(it => hasCoords(it.plats) && !trailLines[it.id]);   // förslag som ritas som led har ingen egen markör
   mappedProposals.forEach(it => {
     const c = colorOf(it);
     proposalMarkers[it.id] = L.circleMarker([it.plats.lat, it.plats.lng], {
@@ -264,10 +317,7 @@
   // Knapparna byggs från CITY_CENTERS, så en ny stad läggs bara till där
   const cityZoom = document.getElementById('city-zoom');
   cityZoom.innerHTML = CITIES.map(c => `<button type="button" data-city-zoom="${esc(c)}">${esc(c)}</button>`).join('');
-  cityZoom.addEventListener('click', e => {
-    const btn = e.target.closest('button');
-    if (btn) zoomToCity(btn.dataset.cityZoom);
-  });
+  onClickIn(cityZoom, 'button', btn => zoomToCity(btn.dataset.cityZoom));
 
   // Flyglinjer: bara den valda flygningen visas, även när ett förslag är valt
   function styleFlightLines() {
@@ -432,11 +482,7 @@
     canvas.innerHTML = `<div class="axis" style="left:${EDGE}px; right:${EDGE}px"></div>` + bands + links + nodeHtml;
   }
 
-  canvas.addEventListener('click', e => {
-    const node = e.target.closest('.node');
-    const it = node && itemById[node.dataset.id];
-    if (it) selectItem(it);
-  });
+  onClickIn(canvas, '.node', node => { const it = itemById[node.dataset.id]; if (it) selectItem(it); });
 
   // ---------- Zoom ----------
   function setZoom(next, anchorRatio) {
@@ -515,10 +561,14 @@
     styleFlightLines();
   }
 
+  // Ett förslags koordinater på kartan: hela leden för förslag som ritas som vandringsled, annars platsen
+  const proposalPoints = it => trailLines[it.id]
+    ? trailLines[it.id].flatMap(e => e.line.getLatLngs().map(ll => [ll.lat, ll.lng]))
+    : hasCoords(it.plats) ? [[it.plats.lat, it.plats.lng]] : [];
+
   // Koordinater för kartobjekt som uppfyller villkoret. Flyg bidrar med de ändpunkter som godkänns av endpointOk.
   function pointsOf(pred, endpointOk = () => true) {
-    const pts = [];
-    mappedProposals.filter(pred).forEach(it => pts.push([it.plats.lat, it.plats.lng]));
+    const pts = proposals.filter(pred).flatMap(proposalPoints);
     items.filter(pred).forEach(it => {
       if (isFlight(it)) [it.fran, it.till].filter(endpointOk).forEach(p => pts.push([p.lat, p.lng]));
       else if (hasCoords(it.plats)) pts.push([it.plats.lat, it.plats.lng]);
@@ -526,10 +576,10 @@
     return pts;
   }
 
-  // Filtret zoomar kartan till de förslag som passar det (med All och All: alla förslag)
+  // Filtret zoomar kartan till de förslag som passar det, vandringsleder i sin helhet (med All och All: alla förslag)
   function applyMarkerFilter() {
     updateVisibility();
-    const points = mappedProposals.filter(matchesFilter).map(it => [it.plats.lat, it.plats.lng]);
+    const points = proposals.filter(matchesFilter).flatMap(proposalPoints);
     if (points.length) map.fitBounds(points, { padding: [40, 40], maxZoom: 14, animate: false });
   }
 
@@ -584,6 +634,7 @@
       c.querySelector('.phead').setAttribute('aria-expanded', String(open));
     });
     Object.entries(proposalMarkers).forEach(([pid, m]) => m.setStyle({ fillOpacity: pid === selectedProposalId ? 0.75 : 0 }));
+    Object.entries(trailLines).forEach(([pid, list]) => list.forEach(e => setTrailWidth(e, pid === selectedProposalId)));
   }
 
   // Väljer ett förslag, eller minimerar det om det redan är valt
@@ -591,22 +642,16 @@
     selectedProposalId = selectedProposalId === it.id ? null : it.id;
     markProposal();
     if (!selectedProposalId) return;
-    focusPlace(it.plats);
+    if (trailLines[it.id]) map.fitBounds(L.featureGroup(trailLines[it.id].map(e => e.line)).getBounds(), { padding: [40, 40], maxZoom: 15 });
+    else focusPlace(it.plats);
     document.querySelector(`.pcard[data-pid="${CSS.escape(it.id)}"]`)?.scrollIntoView({ block: 'nearest' });
   }
 
-  document.getElementById('tabs').addEventListener('click', e => {
-    const btn = e.target.closest('button');
-    if (btn) setFilter(proposalFilter, btn.dataset.type);
-  });
-  document.getElementById('city-tabs').addEventListener('click', e => {
-    const btn = e.target.closest('button');
-    if (btn) setFilter(cityFilter, btn.dataset.city);
-  });
+  onClickIn(document.getElementById('tabs'), 'button', btn => setFilter(proposalFilter, btn.dataset.type));
+  onClickIn(document.getElementById('city-tabs'), 'button', btn => setFilter(cityFilter, btn.dataset.city));
   // Kortets rubrik växlar kortet (knappen hanterar även Enter och mellanslag)
-  document.getElementById('proposals').addEventListener('click', e => {
-    const card = e.target.closest('.phead')?.closest('.pcard');
-    const it = card && proposalById[card.dataset.pid];
+  onClickIn(document.getElementById('proposals'), '.phead', head => {
+    const it = proposalById[head.closest('.pcard').dataset.pid];
     if (it) toggleProposal(it);
   });
 
